@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capacity Desk · GPU sizing</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#1a1e23;--muted:#5f6873;--line:#dde1e6;--accent:#2457d6;--accent-soft:#eef3ff;--ok:#1d7a46;--okbg:#e9f7ef;--warn:#8a5a00;--warnbg:#fff6e0;--bad:#a2241b;--badbg:#fde8e7}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:17px;margin:0}
+header span{font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+main{max-width:760px;margin:0 auto;padding:20px 16px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px}
+/* landing */
+.landing{text-align:center;padding:40px 24px}
+.landing h2{font-size:26px;margin:0 0 10px}
+.landing .lead{max-width:520px;margin:0 auto 22px}
+.parts{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;text-align:left;margin:22px 0}
+.part{padding:14px;border-right:1px solid var(--line)}
+.part:last-child{border-right:0}
+.part b{display:block;color:var(--accent)}
+.part ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}
+.promise{color:var(--muted);font-size:14px;margin:0 0 14px}
+/* step bar */
+.stepbar{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:18px}
+.stepbar button{display:flex;align-items:center;gap:6px;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--muted)}
+.stepbar .n{width:18px;height:18px;border-radius:50%;background:var(--line);color:var(--ink);font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.stepbar button.done .n{background:var(--ok);color:#fff}
+.stepbar button.on{border-color:var(--accent);color:var(--accent);font-weight:600;background:var(--accent-soft)}
+.stepbar .grp{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);align-self:center;margin:0 2px 0 8px}
+/* question */
+.qhead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:4px}
+h2{font-size:21px;line-height:1.3;margin:0}
+.lead{color:var(--muted);margin:6px 0 16px}
+.opt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:8px 0;cursor:pointer;background:#fff}
+.opt:hover{border-color:#b9c4d6}
+.opt.on{border-color:var(--accent);background:var(--accent-soft)}
+.opt.disabled{opacity:.45;cursor:not-allowed}
+.opt input{margin-top:4px}
+.opt b{display:block}
+.opt small{color:var(--muted)}
+.follow{margin:10px 0 4px 22px;padding:12px 0 4px 16px;border-left:3px solid var(--accent-soft)}
+.follow .fq{font-weight:600;margin:0 0 2px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.follow .opt{padding:9px 12px}
+.row{display:flex;gap:8px;align-items:stretch;margin:8px 0}
+.row label{min-width:120px;align-self:center;font-size:14px;color:var(--muted)}
+input[type=number],select{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);min-width:0}
+input[type=number]{flex:1}
+input[type=range]{width:100%}
+.slideval{font-size:28px;font-weight:700;margin:4px 0}
+.echo{color:var(--muted);font-size:14px;margin-top:2px;min-height:21px}
+details.help{margin-top:16px;border-top:1px solid var(--line);padding-top:12px;font-size:14px;color:var(--muted)}
+details.help summary{cursor:pointer;color:var(--accent);font-weight:500}
+details.help p{margin:8px 0 0}
+.nav{display:flex;justify-content:center;gap:10px;margin-top:22px;flex-wrap:wrap}
+.nav2{display:flex;justify-content:center;gap:10px;margin-top:10px}
+button{font:inherit;cursor:pointer;border-radius:10px;padding:10px 20px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.secondary{border-color:var(--accent);color:var(--accent);font-weight:600}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.link{border:0;background:none;color:var(--accent);padding:2px 4px;font-size:13px}
+.badge{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;padding:2px 7px;border-radius:5px;white-space:nowrap}
+.b-must{background:var(--badbg);color:var(--bad)}.b-opt{background:#eef0f2;color:#434b55}
+.b-bill{background:#e8f1ff;color:#1c4bb0}.b-choice{background:#efe9ff;color:#5b34b5}.b-calc{background:#eef0f2;color:#434b55}.b-assumed{background:var(--warnbg);color:var(--warn)}.b-bench{background:var(--okbg);color:var(--ok)}
+/* results */
+.rhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.rhead .eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.rhead .big{font-size:56px;font-weight:800;line-height:1.05}
+.rhead .sub{color:var(--muted)}
+.rbtns{display:flex;gap:8px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+.kpi b{display:block;font-size:20px}
+.kpi span{font-size:12px;color:var(--muted)}
+.snap{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin-top:6px}
+.snapgrp{grid-column:1/-1;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+.si{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:#fff;text-align:left;font-size:14px}
+.si .mk{width:20px;height:20px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff}
+.si.ok .mk{background:var(--ok)}.si.gap .mk{background:#e0a400}.si.miss .mk{background:var(--bad)}
+.si b{display:block;font-weight:600}
+.si small{color:var(--muted)}
+.gapline{margin:14px 0 0;font-weight:700}
+.gapline.zero{color:var(--ok)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:24px 0 14px;flex-wrap:wrap}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 12px;background:none;color:var(--muted)}
+.tabs button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+ol.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:28px 1fr auto;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+ol.steps li:last-child{border-bottom:0}
+ol.steps li::before{content:counter(s);width:24px;height:24px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.st-title{font-weight:600}
+.st-math{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;color:var(--muted);word-break:break-word}
+.st-val{text-align:right;font-weight:700;white-space:nowrap}
+.st-val .badge{display:block;margin-top:4px;text-align:center}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+tr.now td{font-weight:700;background:var(--accent-soft)}
+.bar{display:inline-block;height:8px;background:var(--accent);border-radius:4px;vertical-align:middle}
+.note{background:var(--warnbg);border-left:3px solid #e0a400;padding:9px 12px;border-radius:6px;font-size:14px;margin:10px 0}
+.missing{background:var(--badbg);border-left:3px solid var(--bad);padding:12px 14px;border-radius:6px;margin:10px 0}
+.measure li{margin:8px 0}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:8px;font-size:14px}
+.hidden{display:none!important}
+footer{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
+footer a{color:var(--muted)}
+.viz{background:#f7f9fe;border:1px solid #e2e8f4;border-radius:12px;padding:16px;margin:16px 0}
+.viz h3{font-size:15px;margin:0 0 8px}.viz p{font-size:13px;color:var(--muted);margin:8px 0 0}
+.stack{height:22px;display:flex;overflow:hidden;border-radius:6px;background:#e2e8f4}
+.stack span{min-width:0;display:block}
+.legend{display:flex;gap:8px 16px;flex-wrap:wrap;font-size:12px;margin-top:8px;color:var(--muted)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0}
+.flow>div{padding:14px 10px;background:var(--accent-soft);border-radius:10px;min-width:0}
+.flow small{display:block;font-size:11px;color:var(--muted)}.flow b{font-size:19px;display:block}.flow span{font-size:12px;color:var(--accent)}
+.chartrow{display:grid;grid-template-columns:95px 1fr 95px;gap:10px;align-items:center;font-size:12px;margin:12px 0}
+.chartrow .track{height:14px;background:#e2e8f4;border-radius:5px;overflow:hidden}
+.chartrow .track span{height:100%;display:block;background:var(--accent);border-radius:5px}
+.chartrow strong{text-align:right}.chartrow.selected{font-weight:700;color:var(--accent)}
+.trend{width:100%;display:block;height:auto}.brief-title{font-size:28px;margin:0}.brief-section{margin:20px 0;break-inside:avoid}
+.brief-meta{color:var(--muted);font-size:13px}.brief-number{font-size:38px;color:var(--accent);font-weight:800}
+.table-wrap{overflow-x:auto}.table-wrap table{min-width:570px}.table-wrap th:last-child,.table-wrap td:last-child{display:table-cell}
+@media print{@page{size:A4;margin:14mm}body{background:white;font-size:11px}header,footer,.rhead,.kpis,.snap,.gapline,.tabs,.screen-only,.snapshot-title{display:none!important}main{max-width:none;padding:0}.card{border:0;padding:0}.viz{padding:10px;break-inside:avoid}.brief-title{font-size:24px}.brief-section{margin:12px 0}.flow{margin:12px 0}.flow>div{border:1px solid #dde1e6}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+@media print{body{font-size:10px}.toast{display:none!important}.brief-title{font-size:22px}.brief-meta{font-size:10px}.brief-section{margin:8px 0}.brief-section h3{font-size:12px;margin:8px 0 5px}.brief-section p{margin:5px 0}.brief-number{font-size:28px}.viz{margin:8px 0;padding:8px}.viz h3{font-size:11px;margin:0 0 5px}.viz p{font-size:9px}.trend{height:100px}.stack{height:12px}.legend{font-size:9px;margin-top:5px}.flow{margin:8px 0}.flow>div{padding:8px}.flow b{font-size:16px}.flow small,.flow span{font-size:9px}.lead{font-size:11px;margin:5px 0 10px}}
+@media(max-width:560px){.flow{grid-template-columns:1fr 1fr}.chartrow{grid-template-columns:75px 1fr 78px;gap:6px}.viz{padding:12px}.legend{gap:6px 12px}}
+@media (max-width:560px){.parts,.kpis,.snap{grid-template-columns:1fr}.part{border-right:0;border-bottom:1px solid var(--line)}
+ ol.steps li{grid-template-columns:28px 1fr}ol.steps .st-val{grid-column:2;text-align:left}ol.steps .st-val .badge{display:inline-block;margin:0 0 0 6px}
+ table th:last-child,table td:last-child{display:none}th,td{padding:7px 5px}.stepbar .grp{display:none}.stepbar button .t{display:none}.stepbar button.on .t{display:inline}
+ .card{padding:16px}.follow{margin-left:6px;padding-left:12px}.row{flex-wrap:wrap}.row label{min-width:100%}h2{font-size:19px}.rhead .big{font-size:46px}}
+</style>
+</head>
+<body>
+<header><h1>Capacity Desk</h1><span>GPU sizing tool</span></header>
+<main>
+ <div class="note" id="nojs">This tool needs JavaScript. Open the file directly in Chrome; some in-app previews do not run scripts.</div>
+ <div id="app"></div>
+ <footer>GPU speeds from NVIDIA's <a href="https://nvidia.github.io/TensorRT-LLM/performance/perf-overview.html">TensorRT-LLM performance overview</a> (maximum-load throughput, 20,000 input / 2,000 output tokens per request). B300/GB300 are scaled from NVIDIA's beta figures. Power from NVIDIA DGX and NVL72 system specs. Sizes throughput only; it does not check response-time targets.</footer>
+</main>
+<script>
+document.getElementById('nojs').remove();
+const SEC_PER_MONTH=30*24*3600;
+const CACHED_COST=0.1; // Planning proxy only: cache pricing is not a measurement of GPU work.
+const BENCH_SHAPE=11;  // benchmark requests are 20,000 in + 2,000 out = 11 tokens processed per output token
+const MODELS={
+ small:{name:'Small',ex:'about 8B parameters, e.g. Llama 3.1 8B',use:'autocomplete, routing, summaries, simple edits'},
+ medium:{name:'Medium',ex:'about 70B parameters, e.g. Llama 3.3 70B',use:'most coding-agent steps, code review'},
+ large:{name:'Large',ex:'about 400B parameters, e.g. Llama 3.1 405B',use:'hard multi-step reasoning, frontier-level quality'}};
+// Blackwell Ultra has no 20k/2k figure yet: scale B200 by NVIDIA's beta B300/B200 and GB300/B200 ratios
+// for Llama 3.3 70B at 8,192 in / 1,024 out (TensorRT-LLM 1.2.0 tables: B200 1,347, B300 1,597, GB300 1,900).
+const B300_X=1597/1347, GB300_X=1900/1347;
+const BENCH={ // output tokens/s for one model copy at 20k in / 2k out; tp = GPUs per copy
+ small:{H100:{out:1340.69,tp:1,src:'Llama 3.1 8B FP8'},H200:{out:1705.68,tp:1,src:'Llama 3.1 8B FP8'}},
+ medium:{H100:{out:411.85,tp:2,src:'Llama 3.3 70B FP8'},H200:{out:609.42,tp:2,src:'Llama 3.3 70B FP8'},B200:{out:636.36,tp:1,src:'Llama 3.3 70B FP4'},
+  GB200:{out:732.43,tp:1,src:'Llama 3.3 70B FP4'},B300:{out:636.36*B300_X,tp:1,src:'B200 figure × NVIDIA beta B300 ratio',est:true},GB300:{out:636.36*GB300_X,tp:1,src:'B200 figure × NVIDIA beta GB300 ratio',est:true}},
+ large:{H100:{out:363.27,tp:8,src:'Llama 3.1 405B FP8'},H200:{out:509.87,tp:8,src:'Llama 3.1 405B FP8'},B200:{out:667.39,tp:4,src:'Llama 3.1 405B FP4'},
+  GB200:{out:649.95,tp:4,src:'Llama 3.1 405B FP4'},B300:{out:667.39*B300_X,tp:4,src:'B200 figure × NVIDIA beta B300 ratio (70B)',est:true},GB300:{out:667.39*GB300_X,tp:4,src:'B200 figure × NVIDIA beta GB300 ratio (70B)',est:true}}};
+// kw = all-in system power per GPU (GPUs, CPUs, memory, in-server networking), from NVIDIA system specs
+const GPUS={
+ H100:{name:'NVIDIA H100 (80 GB)',gen:'Hopper',kw:10.2/8,pw:'DGX H100: 10.2 kW per 8 GPUs'},
+ H200:{name:'NVIDIA H200 (141 GB)',gen:'Hopper',kw:10.2/8,pw:'DGX H200: 10.2 kW per 8 GPUs'},
+ B200:{name:'NVIDIA B200 (180 GB)',gen:'Blackwell',kw:14.3/8,pw:'DGX B200: 14.3 kW per 8 GPUs'},
+ GB200:{name:'NVIDIA GB200 NVL72 (rack of 72)',gen:'Blackwell',kw:120/72,pw:'GB200 NVL72: about 120 kW per 72 GPUs'},
+ B300:{name:'NVIDIA B300 (288 GB)',gen:'Blackwell Ultra',kw:14.5/8,pw:'DGX B300: 14.5 kW per 8 GPUs'},
+ GB300:{name:'NVIDIA GB300 NVL72 (rack of 72)',gen:'Blackwell Ultra',kw:135/72,pw:'GB300 NVL72: about 135 kW per 72 GPUs'},
+ VR:{name:'NVIDIA Vera Rubin NVL72',gen:'Rubin',kw:null,pw:''}};
+const UNIT={M:1e6,B:1e9};
+const PEAKS={steady:{f:1.5,t:'Steady around the clock',d:'Users in many time zones, or lots of background jobs.'},workday:{f:2.5,t:'Busy during working hours',d:'Most use happens on weekdays, 9 to 6 in one or two regions.'},spiky:{f:4,t:'Spiky',d:'Launches, batch runs or one region dominates.'},custom:{f:null,t:'I know my peak',d:'Enter it as a multiple of the average hour.'}};
+const GROUPS=[{id:'today',t:'Today'},{id:'past',t:'Past'},{id:'plan',t:'Your plan'}];
+
+const S={mode:null,inV:null,inU:'B',cacheKnown:null,cachePct:80,outV:null,outU:'B',peakMode:null,peakCustom:2.5,
+ pastMode:null,pU:'B',p1:null,p2:null,p3:null,growthPct:5,share:null,model:null,gpu:null,
+ hasReserved:null,reserved:8,resMonths:12,marginSet:null,util:60,spare:'yes',pue:1.3,
+ hostedPct:50,hoursKnown:null,gpuHours:null,hoursFit:null,tasksDay:null,training:null,trainGPUs:null,trainRuns:1};
+
+const fmtN=(n,d=0)=>n.toLocaleString(undefined,{maximumFractionDigits:d});
+function fmtTok(n){if(n>=1e12)return fmtN(n/1e12,2)+'T';if(n>=1e9)return fmtN(n/1e9,2)+'B';if(n>=1e6)return fmtN(n/1e6,1)+'M';return fmtN(n)}
+const badge=k=>({bill:'<span class="badge b-bill">From your bill</span>',choice:'<span class="badge b-choice">Your choice</span>',calc:'<span class="badge b-calc">Calculated</span>',assumed:'<span class="badge b-assumed">Default</span>',bench:'<span class="badge b-bench">Benchmark</span>'}[k]);
+const monthLabel=back=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth()-back,1).toLocaleString(undefined,{month:'short',year:'numeric'})};
+const curTotal=()=>(S.inV||0)*UNIT[S.inU]+(S.outV||0)*UNIT[S.outU];
+const peakF=()=>S.peakMode==='custom'?(S.peakCustom>=1?S.peakCustom:2.5):PEAKS[S.peakMode||'workday'].f;
+const cacheShare=()=>S.cacheKnown==='yes'?S.cachePct/100:0.5;
+const util=()=>S.marginSet==='custom'?S.util:60;
+const spare=()=>S.marginSet==='custom'?S.spare:'yes';
+const pue=()=>S.marginSet==='custom'&&S.pue>=1?S.pue:1.3;
+function history(){const h=[];if(S.pastMode!=='bill')return h;for(const [k,b] of [['p1',2],['p2',3],['p3',4]]){if(S[k]>0)h.push({back:b,total:S[k]*UNIT[S.pU]});else break}return h}
+function growth(){
+  if(S.pastMode==='bill'){const h=history();if(h.length&&curTotal()>0)return Math.pow(curTotal()/h[h.length-1].total,1/h.length)-1}
+  if(S.pastMode==='guess')return S.growthPct/100;
+  return 0;
+}
+const hostedShare=()=>S.mode==='own'?1:S.mode==='mix'?S.hostedPct/100:0;
+const usesHours=()=>hostedShare()>0&&S.hoursKnown==='yes'&&S.gpuHours>0&&S.hoursFit==='yes';
+const trainingGPUs=()=>S.training==='yes'&&Number.isInteger(S.trainGPUs)&&S.trainGPUs>0&&Number.isInteger(S.trainRuns)&&S.trainRuns>0?S.trainGPUs*S.trainRuns:0;
+function calc(scale=1,monthsAhead=0,gpu=S.gpu,useMeasured=true){
+  const inT=S.inV*UNIT[S.inU],outT=S.outV*UNIT[S.outU],c=cacheShare(),share=S.share/100;
+  const uncached=inT*(1-c)*share*scale,cached=inT*c*share*scale,out=outT*share*scale;
+  const work=uncached+cached*CACHED_COST+out;
+  const avg=work/SEC_PER_MONTH,peak=avg*peakF();
+  const b=BENCH[S.model][gpu];
+  const perGpuBench=b.out/b.tp*BENCH_SHAPE,perGpu=perGpuBench*util()/100;
+  // Planned self-hosting retains existing compatible traffic before moving API traffic.
+  const measuredShare=useMeasured&&usesHours()&&gpu===S.gpu?Math.min(share,hostedShare()):0;
+  const measuredRaw=measuredShare?S.gpuHours/(SEC_PER_MONTH/3600)*scale*(measuredShare/hostedShare())*peakF()/(util()/100):0;
+  const benchmarkRaw=peak/perGpu*(share>0?1-measuredShare/share:0);
+  const raw=benchmarkRaw+measuredRaw;
+  const copies=work>0?Math.max(1,Math.ceil(raw/b.tp-1e-9)):0;
+  const copiesTotal=copies+(copies>0&&spare()==='yes'?1:0);
+  const inferenceGPUs=copiesTotal*b.tp,train=trainingGPUs(),gpus=inferenceGPUs+train;
+  const res=S.hasReserved==='yes'&&monthsAhead<S.resMonths?S.reserved:0;
+  const kw=GPUS[gpu].kw,itMW=gpus*kw/1000,facMW=itMW*pue();
+  return{inT,outT,c,share,work,avg,peak,b,perGpuBench,perGpu,raw,copies,copiesTotal,inferenceGPUs,train,measuredShare,measuredRaw,benchmarkRaw,gpus,res,add:Math.max(0,gpus-res),kw,itMW,facMW,addMW:Math.max(0,gpus-res)*kw/1000*pue()};
+}
+
+// ---------- building blocks ----------
+const radio=(key,opts)=>opts.map(o=>`<label class="opt ${S[key]===o.v?'on':''} ${o.dis?'disabled':''}"><input type="radio" name="${key}" value="${o.v}" ${S[key]===o.v?'checked':''} ${o.dis?'disabled':''}><span><b>${o.t}</b>${o.d?`<small>${o.d}</small>`:''}</span></label>`).join('');
+const unitSel=uk=>`<select id="${uk}"><option value="M" ${S[uk]==='M'?'selected':''}>million tokens</option><option value="B" ${S[uk]==='B'?'selected':''}>billion tokens</option></select>`;
+const tokInput=(vk,uk,ph)=>`<div class="row"><input type="number" id="${vk}" min="0" step="any" placeholder="${ph}" value="${S[vk]??''}" inputmode="decimal">${unitSel(uk)}</div><div class="echo" id="${vk}-echo"></div>`;
+const help=(t,body)=>`<details class="help"><summary>${t}</summary>${body}</details>`;
+const follow=(id,q,body,opt=true)=>`<div class="follow" id="${id}"><div class="fq">${q} ${opt?'<span class="badge b-opt">Optional follow-up</span>':''}</div>${body}</div>`;
+const slider=(id,min,max,step,suffix,label)=>`<div class="slideval" id="${id}Val">${S[id]}${suffix}</div><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${S[id]}" data-suffix="${suffix}">${label?`<div class="echo">${label}</div>`:''}`;
+const COLORS=['#2457d6','#84a8fa','#5c3eab','#21856b','#dca12b'];
+function splitViz(title,parts,note=''){
+  const total=parts.reduce((a,p)=>a+p.v,0);
+  return `<section class="viz"><h3>${title}</h3><div class="stack" role="img" aria-label="${parts.map(p=>p.t+': '+fmtN(total?p.v/total*100:0,1)+'%').join(', ')}">${parts.map((p,i)=>`<span style="width:${total?p.v/total*100:0}%;background:${COLORS[i]}"></span>`).join('')}</div><div class="legend">${parts.map((p,i)=>`<span><i style="background:${COLORS[i]}"></i>${p.t} · ${p.label??fmtN(p.v)}</span>`).join('')}</div>${note?`<p>${note}</p>`:''}</section>`;
+}
+function barsViz(title,rows,note=''){
+  const max=Math.max(1,...rows.map(r=>r.v));
+  return `<section class="viz"><h3>${title}</h3>${rows.map(r=>`<div class="chartrow ${r.selected?'selected':''}"><span>${r.t}</span><div class="track"><span style="width:${r.v/max*100}%"></span></div><strong>${r.label??fmtN(r.v)}</strong></div>`).join('')}${note?`<p>${note}</p>`:''}</section>`;
+}
+function trendViz(title,rows,note=''){
+  const max=Math.max(1,...rows.map(r=>r.gpus)),n=rows.length;
+  const x=i=>46+i*548/Math.max(1,n-1),y=v=>150-v/max*116;
+  const pts=rows.map((r,i)=>`${x(i)},${y(r.gpus)}`).join(' ');
+  return `<section class="viz"><h3>${title}</h3><svg class="trend" viewBox="0 0 640 200" role="img" aria-label="${title}: ${rows.map(r=>r.label+' '+r.gpus+' GPUs').join('; ')}"><line x1="46" y1="150" x2="594" y2="150" stroke="#c5cfdf"/><text x="4" y="38" font-size="11" fill="#5f6873">${fmtN(max)}</text><text x="25" y="154" font-size="11" fill="#5f6873">0</text><polygon points="46,150 ${pts} 594,150" fill="#e7eeff"/><polyline points="${pts}" fill="none" stroke="#2457d6" stroke-width="3"/>${rows.map((r,i)=>`<circle cx="${x(i)}" cy="${y(r.gpus)}" r="4" fill="#2457d6"><title>${r.label}: ${fmtN(r.gpus)} GPUs</title></circle>${n<=4||i===0||i===n-1||i===Math.floor(n/2)?`<text x="${x(i)}" y="178" text-anchor="middle" font-size="10" fill="#5f6873">${r.label}</text><text x="${x(i)}" y="${y(r.gpus)-10}" text-anchor="middle" font-size="11" fill="#2457d6">${fmtN(r.gpus)}</text>`:''}`).join('')}</svg>${note?`<p>${note}</p>`:''}</section>`;
+}
+function flowViz(r){
+  return `<div class="flow"><div><small>01 · Monthly traffic</small><b>${fmtTok(curTotal())}</b><span>all input + output tokens</span></div><div><small>02 · Your plan</small><b>${S.share}%</b><span>on your GPUs</span></div><div><small>03 · Capacity</small><b>${fmtN(r.gpus)} GPUs</b><span>${r.inferenceGPUs} inference + ${r.train} training</span></div><div><small>04 · Facility</small><b>${fmtN(r.facMW,2)} MW</b><span>IT power × PUE ${pue()}</span></div></div>`;
+}
+function buildViz(r){
+  return splitViz('How your GPU plan builds up',[
+   {t:'Inference load',v:r.copies*r.b.tp},{t:'Spare',v:(r.copiesTotal-r.copies)*r.b.tp},{t:'Training',v:r.train}],
+   `${fmtN(r.gpus)} total − ${fmtN(Math.min(r.res,r.gpus))} covered by compatible reservations = ${fmtN(r.add)} to add. ${r.res>r.gpus?fmtN(r.res-r.gpus)+' reserved GPUs remain unused.':''}`);
+}
+function compareViz(){
+  const rows=Object.keys(BENCH[S.model]).map(gpu=>{const r=calc(1,0,gpu,false);return{t:gpu+(r.b.est?'*':''),v:r.gpus,label:fmtN(r.gpus)+' GPUs',selected:gpu===S.gpu}});
+  return barsViz('Same inference traffic, different GPU types',rows,'Benchmark-only comparison, including the same dedicated training GPU count. Your measured hours do not carry over to other GPU types, so this chart may differ from your plan. *Scaled estimate. Precision differs by GPU. Counts are not equal-cost or equal-quality offers; training fit and full-rack purchase sizes are not checked.');
+}
+function pastRows(){
+  return [...history()].reverse().map(h=>({label:monthLabel(h.back),total:h.total,...calc(h.total/curTotal())})).concat([{label:monthLabel(1),total:curTotal(),...calc(),now:true}]);
+}
+function outlookRows(){
+  return Array.from({length:12},(_,i)=>{const f=Math.pow(1+growth(),i+1);return{label:monthLabel(-i),f,...calc(f,i+1)}});
+}
+function capacityBrief(r,gaps){
+  const tasks=S.tasksDay>0?` ${fmtN(S.tasksDay)} tasks/day, averaging ${fmtTok(curTotal()/(S.tasksDay*30))} tokens/task across all traffic.`:'';
+  return `<article id="capacityBrief"><div class="brief-meta">CAPACITY DESK · ${monthLabel(1)} usage · indicative sizing</div><h2 class="brief-title">Your capacity brief</h2><p class="lead">From the work you do today to the GPUs you would run yourself.</p>
+   ${flowViz(r)}
+   <section class="brief-section"><h3>01 · Today</h3><p><b>${fmtTok(r.inT)} input</b> and <b>${fmtTok(r.outT)} output</b> tokens last month. ${fmtN(cacheShare()*100)}% cached input (${S.cacheKnown==='yes'?'reported':'assumed'}). ${peakF()}× peak traffic (${S.peakMode?'chosen':'assumed'}).${tasks}</p>
+   ${splitViz('Where your models run today',[{t:'Own GPUs',v:hostedShare(),label:fmtN(hostedShare()*100)+'%'},{t:'Outside APIs',v:1-hostedShare(),label:fmtN((1-hostedShare())*100)+'%'}])}</section>
+   <section class="brief-section"><h3>02 · The past</h3>${history().length?trendViz('Historical capacity, using today’s plan',pastRows(),'Reconstructed, not measured GPU usage. Assumes the same token mix, caching, peak, model and dedicated training capacity in each month.'):`<p>${S.pastMode==='guess'?'No bills entered. Growth is a guess of '+fmtN(growth()*100,1)+'% per month.':'No earlier bills entered. No historical trend is inferred.'}</p>`}</section>
+   <section class="brief-section"><h3>03 · Your plan</h3><div class="brief-number">${fmtN(r.add)} ${S.gpu} GPUs to add</div><p>${MODELS[S.model].name} model · ${S.share}% of traffic · ${fmtN(r.gpus)} GPUs in total · ${fmtN(r.res)} compatible GPUs reserved${r.res?' for '+S.resMonths+' months':''}.</p>${buildViz(r)}
+   <p><b>${fmtN(r.itMW,2)} MW IT / ${fmtN(r.facMW,2)} MW facility.</b> Based on system-rated power, not measured consumption. Excludes networking outside the server or rack.</p></section>
+   <section class="brief-section"><h3>04 · What supports this estimate</h3><p>${r.measuredShare?`${fmtN(r.measuredShare*100)} percentage points of total traffic use your compatible active GPU-hours; the rest uses benchmarks.`:'Inference uses published benchmark throughput, not a measurement of your prompts.'} ${util()}% operating utilization; ${spare()==='yes'?'one spare inference copy':'no spare'}; PUE ${pue()}. Training ${r.train?'uses '+r.train+' dedicated GPUs, held constant across months':'is not included'}.</p>
+   <p>Cache work factor: assumed 10% of uncached input work. Throughput conversion assumes the benchmark’s 20k-input / 2k-output request shape. Neither validates latency or quality.${r.b.est?' '+S.gpu+' throughput is a scaled estimate, not a benchmark at this workload.':''}</p>
+   ${S.hoursKnown==='yes'&&S.gpuHours>0?`<p>Reported active self-hosted usage: <b>${fmtN(S.gpuHours)} GPU-hours/month</b>${usesHours()?' (used for compatible existing traffic).':' (reference only; not used to size this plan).'}</p>`:''}
+   <p>Benchmark source: <a href="https://nvidia.github.io/TensorRT-LLM/performance/perf-overview.html">NVIDIA TensorRT-LLM performance overview</a>. Power: NVIDIA DGX / NVL72 system specifications.</p>
+   <h3>${gaps.length} answer gap${gaps.length===1?'':'s'} to close</h3>${gaps.length?`<ul>${gaps.map(g=>`<li><b>${g.t}:</b> ${g.d}</li>`).join('')}</ul>`:'<p>All questionnaire inputs answered. Workload benchmarking is still needed.</p>'}<p><b>Before buying:</b> benchmark your real workload and validate training fit, response times, topology, and actual available capacity.</p></section>
+   <button class="primary screen-only" id="printBrief">Print / Save as PDF</button></article>`;
+}
+
+// Each screen: one main question (must-have or optional) with follow-ups revealed by the answer.
+// status(): 'ok' answered · 'gap' optional and unanswered (a default is used) · 'miss' must-have and unanswered
+const SCREENS=[
+ {id:'mode',grp:'today',tab:'Setup',must:true,
+  render:()=>`<h2>How do you run AI models today?</h2><p class="lead">This sets the starting point for everything else.</p>
+   ${radio('mode',[{v:'api',t:'Only through outside APIs',d:'e.g. Anthropic, OpenAI, Google. You pay per token and own no GPUs.'},{v:'mix',t:'A mix',d:'Some models through APIs, some on GPUs you rent or own.'},{v:'own',t:'All on our own GPUs',d:'You already serve your own models.'}])}
+   ${follow('f-hosted','What share of your tokens already runs on your GPUs?',`${slider('hostedPct',5,95,5,'%','A rough estimate is fine. Input and output should include both API and self-hosted tokens.')}`)}
+   <div id="setupViz"></div>
+   ${follow('f-hours','Do you know the active GPU-hours for that self-hosted work?',`${radio('hoursKnown',[{v:'yes',t:'Yes, engineering can measure it'},{v:'no',t:'Not yet — use the benchmark'}])}
+    <div id="f-hoursvalue" class="follow"><div class="row"><label for="gpuHours">GPU-hours last month</label><input type="number" id="gpuHours" min="0" step="any" value="${S.gpuHours??''}" placeholder="e.g. 720"></div>
+    <div class="echo">Sum active GPU time across all GPUs, not rented hours. Two GPUs working for one hour = 2 GPU-hours. Exclude training.</div>
+    <p class="fq">Is this the same model, GPU type, and token mix you will choose in Your plan?</p>
+    ${radio('hoursFit',[{v:'yes',t:'Yes — use this measurement',d:'Replaces the benchmark for the existing self-hosted portion. The plan assumes the same work per token.'},{v:'no',t:'No, or not sure',d:'Keep it as a reference only. Use the benchmark to size the plan.'}])}</div>`)}
+   <p class="echo">For API-only usage, your provider bill is enough. For mixed usage, add provider usage and your serving logs. In your plan, we retain existing self-hosted traffic first, then move additional API traffic.</p>`,
+  status:()=>S.mode?'ok':'miss',summary:()=>({api:'Outside APIs only',mix:`${S.hostedPct}% already self-hosted`,own:'All on own GPUs'})[S.mode],
+  gaps:()=>hostedShare()>0&&!usesHours()?[{t:'Measured self-hosted GPU-hours',d:'Using the benchmark. Compatible active GPU-hours can replace it for existing self-hosted traffic.'}]:[]},
+ {id:'input',grp:'today',tab:'Input',must:true,
+  render:()=>`<h2>How many input tokens did you use last month?</h2><p class="lead">Input is everything you send to the model: instructions, code, files, history. Add up all models and providers for ${monthLabel(1)}.</p>
+   ${tokInput('inV','inU','e.g. 120')}
+   ${follow('f-cache','How much input was repeated text the provider had cached?',`<p class="echo">Agents resend files and history on every step. Your bill lists reused text as “cache read” or “cached input.” Include it in your input total above.</p>${radio('cacheKnown',[{v:'yes',t:'I can see it on my bill'},{v:'no',t:"I don't know",d:'We\'ll use 50% and list it as a gap to close.'}])}
+     <div id="f-cachepct" class="follow">${slider('cachePct',0,95,5,'%','of input tokens were read from cache')}</div>`)}
+   <div id="cacheViz"></div>
+   ${follow('f-tasks','How many tasks do you complete on a typical day?',`<div class="row"><input aria-label="Tasks per day" type="number" id="tasksDay" min="0" step="1" placeholder="e.g. 10000" value="${S.tasksDay??''}"></div><div class="echo">Use one consistent unit: completed coding tasks, agent runs, or requests. A task can contain many model calls. Uses a 30-day month; does not change GPU sizing.</div><div class="echo" id="tasksEcho"></div>`)}
+   ${help('Where do I find these?','<p>Your provider\'s usage or billing page shows input (prompt) tokens per month. Cached input is usually listed separately as "cache read" or "cached input" tokens. Cached share = cached input ÷ total input.</p>')}`,
+  status:()=>S.inV>0?'ok':'miss',summary:()=>fmtTok(S.inV*UNIT[S.inU])+' input, '+(S.cacheKnown==='yes'?S.cachePct+'% cached':'cached share unknown'),
+  gaps:()=>S.inV>0&&S.cacheKnown!=='yes'?[{t:'Cached share of input',d:'Using 50%. Your provider bill shows the real share, and it can move the answer a lot.'}]:[]},
+ {id:'output',grp:'today',tab:'Output',must:true,
+  render:()=>`<h2>How many output tokens did you use last month?</h2><p class="lead">Output is what the model writes back: code, answers, reasoning. Same month: ${monthLabel(1)}.</p>
+   ${tokInput('outV','outU','e.g. 3')}
+   ${help('Why does this matter?','<p>Writing is the slow part for a GPU: the model produces output one token at a time, while it reads input in parallel.</p>')}`,
+  status:()=>S.outV>0?'ok':'miss',summary:()=>fmtTok(S.outV*UNIT[S.outU])+' output'},
+ {id:'peak',grp:'today',tab:'Traffic',must:false,
+  render:()=>`<h2>When does your traffic happen?</h2><p class="lead">GPUs have to cover your busiest hour, not your average one.</p>
+   ${radio('peakMode',Object.entries(PEAKS).map(([v,p])=>({v,t:p.t+(p.f?` (busiest hour ≈ ${p.f}× average)`:''),d:p.d})))}
+   ${follow('f-peak','Busiest hour as a multiple of the average',`<div class="row"><input type="number" id="peakCustom" min="1" step="0.1" value="${S.peakCustom}"><select disabled><option>× average</option></select></div>`,false)}
+   <div id="trafficViz"></div>
+   ${help('How do I measure this?','<p>Take tokens per hour from your provider\'s usage export. Divide the busiest hour of a normal week by the average hour.</p>')}`,
+  status:()=>S.peakMode&&(S.peakMode!=='custom'||S.peakCustom>=1)?'ok':'gap',summary:()=>peakF()+'× average at the busiest hour',
+  def:'Busy during working hours (2.5×)'},
+ {id:'past',grp:'past',tab:'History',must:false,
+  render:()=>`<h2>Do you have bills from earlier months?</h2><p class="lead">Earlier months show how fast you're growing, and what GPUs you would have needed along the way.</p>
+   ${radio('pastMode',[{v:'bill',t:'Yes, I have earlier bills'},{v:'guess',t:"No, but I can guess our growth"},{v:'none',t:'No history',d:"We'll plan for today's level only."}])}
+   ${follow('f-bill','Total tokens (input + output) for each month you have',`
+    <div class="row"><label>${monthLabel(2)}</label><input type="number" id="p1" min="0" step="any" placeholder="needed" value="${S.p1??''}">${unitSel('pU')}</div>
+    <div class="row"><label>${monthLabel(3)}</label><input type="number" id="p2" min="0" step="any" placeholder="optional" value="${S.p2??''}"></div>
+    <div class="row"><label>${monthLabel(4)}</label><input type="number" id="p3" min="0" step="any" placeholder="optional" value="${S.p3??''}"></div>
+    <div class="echo" id="pastEcho"></div>`,false)}
+   ${follow('f-guess','Monthly growth',slider('growthPct',-10,40,1,'% / month'),false)}`,
+  status:()=>S.pastMode==='bill'?(S.p1>0?'ok':'gap'):S.pastMode?'ok':'gap',
+  summary:()=>S.pastMode==='bill'?`${history().length} earlier month${history().length>1?'s':''}: ${fmtN(growth()*100,1)}%/month`:S.pastMode==='guess'?`Guess: ${S.growthPct}%/month`:'No history',
+  def:'No history, so no trend or outlook',gaps:()=>S.pastMode==='guess'?[{t:'Growth rate',d:'A guess. Two or three months of bills give a measured trend.'}]:[]},
+ {id:'share',grp:'plan',tab:'Share',must:true,
+  render:()=>{if(S.share===null)S.share=S.mode==='own'?100:S.mode==='mix'?Math.max(25,S.hostedPct):25;S.touchedShare=true;return `<h2>How much of today's traffic would run on your own GPUs?</h2><p class="lead">You don't have to move everything. Many teams start with one high-volume task on a smaller model.</p>
+   ${slider('share',0,100,5,'%')}<div class="echo" id="shareEcho"></div><div id="shareViz"></div><p class="echo">This is the total self-hosted share in your plan, including anything already self-hosted, not an additional migration on top.</p>`},
+  status:()=>S.touchedShare?'ok':'miss',summary:()=>S.share+'% of traffic'},
+ {id:'model',grp:'plan',tab:'Model',must:true,
+  render:()=>`<h2>What size of model would you run?</h2><p class="lead">Bigger models need more GPUs per token. Pick the size that could do the work you'd move.</p>
+   ${radio('model',Object.entries(MODELS).map(([v,m])=>({v,t:`${m.name}: ${m.ex}`,d:'Good for '+m.use+'.'})))}
+   ${follow('f-gpu','Which GPU would you run it on?',radio('gpu',Object.entries(GPUS).map(([v,g])=>{const b=BENCH[S.model]?.[v];return{v,t:`${g.name} · ${g.gen}${b?.est?' · estimate':''}`,dis:!b,d:b?`One copy of the model uses ${b.tp} GPU${b.tp>1?'s':''}. ${b.est?'Estimate':'Benchmark'}: ${b.src}. About ${fmtN(g.kw,2)} kW per GPU.`:v==='VR'?'No throughput benchmark configured for this workload.':'No published benchmark for this model size.'}})),false)}`,
+  status:()=>S.model&&S.gpu&&BENCH[S.model][S.gpu]?'ok':'miss',summary:()=>`${MODELS[S.model].name} model on ${S.gpu}`},
+ {id:'training',grp:'plan',tab:'Training',must:false,
+  render:()=>`<h2>Do you also need GPUs for training?</h2><p class="lead">Keep training separate from serving model responses. Count the training runs that must happen at the same time.</p>
+   ${radio('training',[{v:'no',t:'No, inference only'},{v:'yes',t:'Yes, training or fine-tuning'}])}
+   ${follow('f-training','How big is a run, and how many overlap?',`<div class="row"><label for="trainGPUs">GPUs per run</label><input type="number" id="trainGPUs" min="1" step="1" value="${S.trainGPUs??''}" placeholder="e.g. 8"></div><div class="row"><label for="trainRuns">Runs at once</label><input type="number" id="trainRuns" min="1" step="1" value="${S.trainRuns}"></div><div id="trainingViz"></div><p class="echo">Dedicated capacity on the same ${S.gpu||'chosen'} GPU type as inference. Added on top, without an extra spare. If training needs another GPU type or can share idle capacity, size it separately.</p>`,false)}`,
+  status:()=>S.training==='no'||S.training==='yes'&&Number.isInteger(S.trainGPUs)&&S.trainGPUs>0&&Number.isInteger(S.trainRuns)&&S.trainRuns>0?'ok':'gap',
+  summary:()=>S.training==='yes'?`${S.trainGPUs} GPUs/run × ${S.trainRuns} runs = ${trainingGPUs()} GPUs`:'Inference only',
+  def:'No training capacity included'},
+ {id:'capacity',grp:'plan',tab:'Capacity',must:false,
+  render:()=>`<h2>Do you already have suitable GPUs reserved?</h2><p class="lead">Count only GPUs of the type you picked${S.gpu?' ('+S.gpu+')':''} that are free for this work.</p>
+   ${radio('hasReserved',[{v:'yes',t:'Yes'},{v:'no',t:'No'}])}
+   ${follow('f-res','How many, and for how long?',`<div class="row"><label>GPUs reserved</label><input type="number" id="reserved" min="0" step="1" value="${S.reserved}"></div><div class="row"><label>Months left</label><input type="number" id="resMonths" min="0" max="36" step="1" value="${S.resMonths}"></div>`,false)}
+   <h2 style="margin-top:22px">How much safety margin do you want?</h2><p class="lead">Benchmarks run GPUs flat out. Real traffic is uneven, and you need room for failures.</p>
+   ${radio('marginSet',[{v:'default',t:'Use the standard margin',d:'60% of benchmark speed, one spare copy of the model, facility overhead (PUE) of 1.3.'},{v:'custom',t:'Set my own'}])}
+   ${follow('f-margin','Your margin',`${slider('util',30,90,5,'%','of benchmark speed. 50–70% is typical for live traffic.')}${radio('spare',[{v:'yes',t:'Keep one spare copy',d:'Traffic keeps flowing if a GPU or server fails.'},{v:'no',t:'No spare',d:'Cheaper, but one failure means slower service.'}])}<div class="row"><label>Facility overhead (PUE)</label><input type="number" id="pue" min="1" max="2" step="0.05" value="${S.pue}"></div><div class="echo">Total facility power ÷ IT power. Cooling and power losses. Modern liquid-cooled sites run about 1.1–1.3.</div>`,false)}`,
+  status:()=>S.hasReserved&&S.marginSet?'ok':'gap',summary:()=>`${S.hasReserved==='yes'?S.reserved+' GPUs reserved for '+S.resMonths+' mo':'None reserved'}, ${util()}% margin${spare()==='yes'?' + spare':''}, PUE ${pue()}`,
+  def:'None reserved, 60% margin + 1 spare copy, PUE 1.3'}
+];
+const RESULT='result';
+const firstMissing=()=>SCREENS.find(s=>s.status()==='miss');
+
+// ---------- views ----------
+let view='landing',cur=0,tab='today',visited=new Set();
+const app=document.getElementById('app');
+function stepbar(){
+  return `<div class="stepbar">${GROUPS.map(g=>`<span class="grp">${g.t}</span>`+SCREENS.map((s,i)=>s.grp!==g.id?'':`<button data-jump="${i}" class="${view==='q'&&i===cur?'on':''} ${visited.has(i)&&s.status()==='ok'?'done':''}"><span class="n">${visited.has(i)&&s.status()==='ok'?'✓':i+1}</span><span class="t">${s.tab}</span></button>`).join('')).join('')}</div>`;
+}
+function landing(){
+  const must=SCREENS.filter(s=>s.must).length;
+  return `<div class="card landing"><h2>How many GPUs would your AI traffic need?</h2>
+   <p class="lead">Start from what you use today, look back at how you got here, then plan what you'd run yourself.</p>
+   <div class="parts">${GROUPS.map(g=>`<div class="part"><b>${g.t}</b><ul>${SCREENS.filter(s=>s.grp===g.id).map(s=>`<li>${s.tab}${s.must?'':' (optional)'}</li>`).join('')}</ul></div>`).join('')}</div>
+   <p class="promise">${SCREENS.length} screens, ${must} must-haves. About 3 minutes with your provider's usage page open.</p>
+   <button class="primary" id="begin">Begin →</button></div>`;
+}
+function question(){
+  const s=SCREENS[cur];
+  return `${stepbar()}<div class="card">
+   <div class="qhead"><span class="echo">${GROUPS.find(g=>g.id===s.grp).t} · question ${cur+1} of ${SCREENS.length}</span>${s.must?'<span class="badge b-must">Must-have</span>':'<span class="badge b-opt">Optional</span>'}</div>
+   ${s.render()}
+   <div class="nav"><button id="back" ${cur===0?'disabled':''}>Back</button><button class="primary" id="next">${cur===SCREENS.length-1?'See results':'Next'}</button></div>
+   <div class="nav2"><button id="restart">Restart</button><button class="secondary" id="results">See results</button></div></div>`;
+}
+function results(){
+  const miss=SCREENS.filter(s=>s.status()==='miss');
+  const gaps=[];SCREENS.forEach(s=>{if(s.status()==='gap')gaps.push({t:s.tab,d:'Using default: '+s.def,i:SCREENS.indexOf(s)});(s.gaps?s.gaps():[]).forEach(g=>gaps.push({...g,i:SCREENS.indexOf(s)}))});
+  const snap=GROUPS.map(g=>`<div class="snapgrp">${g.t}</div>`+SCREENS.map((s,i)=>{if(s.grp!==g.id)return'';const st=s.status();
+    return `<button class="si ${st}" data-jump="${i}"><span class="mk">${st==='ok'?'✓':st==='gap'?'–':'✗'}</span><span><b>${s.tab}</b><small>${st==='ok'?s.summary():st==='gap'?'Not answered. Default: '+s.def:'Must-have, not answered'}</small></span></button>`}).join('')).join('');
+  const btns=`<div class="rbtns"><button id="restart">Start over</button><button class="secondary" id="copy">Copy summary</button></div>`;
+  if(miss.length){
+    return `<div class="card"><div class="rhead"><div><div class="eyebrow">Your answer</div><h2>${miss.length} must-have answer${miss.length>1?'s':''} missing</h2></div>${btns}</div>
+     <div class="missing">A GPU number needs ${miss.map(s=>`<button class="link" data-jump="${SCREENS.indexOf(s)}">${s.tab}</button>`).join(', ')}.</div>
+     <h3>Snapshot</h3><div class="snap">${snap}</div></div>`;
+  }
+  const r=calc(),b=r.b,g=growth(),hist=history();
+  const tabs=[['today','Today'],['past','Past'],['outlook','Outlook'],['brief','Capacity brief'],['gaps',`Gaps to close (${gaps.length})`]];
+  let body='';
+  if(tab==='today'){
+    const steps=[
+     ['Your traffic last month',`${fmtTok(r.inT)} input + ${fmtTok(r.outT)} output`,fmtTok(r.inT+r.outT)+' tokens','bill'],
+     ['Share moved to your GPUs',`${S.share}% of all traffic`,fmtTok((r.inT+r.outT)*r.share)+' tokens','choice'],
+     ['Discount cached input',`${fmtN(r.c*100)}% of input is cached and counts at ${CACHED_COST*100}% of the work`,fmtTok(r.work)+' token-equivalents',S.cacheKnown==='yes'?'bill':'assumed'],
+     ['Average speed needed',`${fmtTok(r.work)} ÷ ${fmtN(SEC_PER_MONTH)} seconds in a month`,fmtN(r.avg)+' tokens/s','calc'],
+     ['Busiest-hour speed needed',`${fmtN(r.avg)} × ${peakF()}`,fmtN(r.peak)+' tokens/s',S.peakMode?'choice':'assumed'],
+     ['What one GPU handles',`${b.src} on ${S.gpu}: ${fmtN(r.perGpuBench)} tokens/s flat out × ${util()}% margin`,fmtN(r.perGpu)+' tokens/s','bench'],
+     ['GPUs to carry the inference load',r.measuredShare?`${fmtN(r.measuredRaw,2)} GPUs from active hours + ${fmtN(r.benchmarkRaw,2)} from benchmark-sized traffic`:`${fmtN(r.peak)} ÷ ${fmtN(r.perGpu)}`,fmtN(r.raw,2)+' GPUs','calc'],
+     ['Round up to whole model copies',`${r.copies} cop${r.copies===1?'y':'ies'} × ${b.tp} GPU${b.tp>1?'s':''}${spare()==='yes'&&r.copies?' + 1 spare copy':''}`,r.inferenceGPUs+' GPUs',S.marginSet?'calc':'assumed'],
+     ['Add dedicated training capacity',S.training==='yes'&&r.train?`${S.trainGPUs} GPUs per run × ${S.trainRuns} concurrent runs; added to ${r.inferenceGPUs} inference GPUs`:'No valid training capacity entered',r.gpus+' total GPUs',S.training?'choice':'assumed'],
+     ['Minus GPUs already reserved',`${r.gpus} − ${r.res}`,r.add+' GPUs',S.hasReserved?'calc':'assumed'],
+     ['IT power for all GPUs needed',`${fmtN(r.gpus)} GPUs × ${fmtN(r.kw,2)} kW (${GPUS[S.gpu].pw})`,fmtN(r.itMW,2)+' MW','bench'],
+     ['Facility power',`${fmtN(r.itMW,2)} MW × PUE ${pue()} for cooling and losses`,fmtN(r.facMW,2)+' MW',S.marginSet==='custom'?'choice':'assumed']];
+    const parts=[{t:'New input',v:r.inT*(1-r.c),label:fmtTok(r.inT*(1-r.c))},{t:'Cached input',v:r.inT*r.c,label:fmtTok(r.inT*r.c)},{t:'Output',v:r.outT,label:fmtTok(r.outT)}];
+    body=`${flowViz(r)}${splitViz('Token mix — what you send and receive',parts)}
+    ${splitViz('Estimated GPU work — cached text counts less',parts.map((p,i)=>({...p,v:p.v*(i===1?CACHED_COST:1),label:fmtTok(p.v*(i===1?CACHED_COST:1))+' equiv.'})),'Illustrative token-equivalent work, not measured compute. Assumes cached input takes 10% of uncached work; actual prefill and decode costs vary.')}
+    ${r.measuredShare?`<div class="note">Measured basis: ${fmtN(S.gpuHours)} active GPU-hours ÷ 720 hours × ${fmtN(r.measuredShare/hostedShare(),2)} of current self-hosted work × ${peakF()} peak ÷ ${util()/100} operating utilization = ${fmtN(r.measuredRaw,2)} GPUs before rounding. Your confirmation of matching model, GPU, and token mix is required.</div>`:''}
+    ${S.tasksDay>0?`<section class="viz"><h3>Your task lens</h3><b>${fmtN(S.tasksDay)} tasks/day → ${fmtTok(curTotal()/(S.tasksDay*30))} tokens/task</b><p>All traffic, 30-day month. ${fmtN(S.tasksDay*30*S.share/100)} tasks/month on your GPUs if moved tasks have the same token mix. Task count is context only; it does not double-count demand.</p></section>`:''}
+    ${buildViz(r)}${compareViz()}<details class="help"><summary>See every calculation</summary><ol class="steps">${steps.map(s=>`<li><div><div class="st-title">${s[0]}</div><div class="st-math">${s[1]}</div></div><div class="st-val">${s[2]}${badge(s[3])}</div></li>`).join('')}</ol></details>
+    <div class="note">Indicative throughput sizing only. Validate real prompts, response times and model quality before reserving capacity. Power uses rated system load; external cluster networking is excluded.</div>`;
+  }else if(tab==='past'){
+    if(hist.length){
+      const rows=[...hist].reverse().map(h=>{const x=calc(h.total/curTotal());return{label:monthLabel(h.back),total:h.total,gpus:x.gpus,mw:x.facMW}}).concat([{label:monthLabel(1)+' (last month)',total:curTotal(),gpus:r.gpus,mw:r.facMW,now:true}]);
+      body=`<p class="lead">With the same plan (${S.share}% of traffic on ${S.gpu}s), each month would have needed this many GPUs. Average growth: <b>${fmtN(g*100,1)}% a month</b>.</p>
+       ${trendViz('How capacity would have changed',rows,'Reconstructed from token totals, not measured past GPU use. Holds token mix, cache share, model, traffic peaks and dedicated training capacity constant.')}
+       <table><thead><tr><th>Month</th><th>Total tokens</th><th>GPUs needed</th><th>Facility MW</th></tr></thead><tbody>${rows.map(x=>`<tr class="${x.now?'now':''}"><td>${x.label}</td><td>${fmtTok(x.total)}</td><td>${x.gpus}</td><td>${fmtN(x.mw,2)}</td></tr>`).join('')}</tbody></table>`;
+    }else body=`<div class="note">No earlier bills entered. <button class="link" data-jump="${SCREENS.findIndex(s=>s.id==='past')}">Add earlier months</button> to see how your GPU need has changed.</div>`;
+  }else if(tab==='outlook'){
+    if(S.pastMode==='bill'&&hist.length||S.pastMode==='guess'){
+      const rows=Array.from({length:12},(_,i)=>{const f=Math.pow(1+g,i+1);return{label:monthLabel(-i),f,...calc(f,i+1)}});
+      const max=Math.max(...rows.map(x=>x.gpus),1);
+      body=`<p class="lead">Next 12 months at ${fmtN(g*100,1)}% a month ${S.pastMode==='guess'?'(your guess)':'(from your bills)'}.</p>
+       ${trendViz('A simple trend, not a workload forecast',rows,'Only inference scales with traffic. Dedicated training GPUs stay fixed. Rollouts, changing tasks and efficiency improvements are not modeled yet.')}
+       <div class="table-wrap"><table><thead><tr><th>Month</th><th>Traffic vs today</th><th>Needed</th><th>MW</th><th>Reserved</th><th>To add</th><th style="width:22%"></th></tr></thead><tbody>
+       ${rows.map(x=>`<tr><td>${x.label}</td><td>${fmtN(x.f*100)}%</td><td>${x.gpus}</td><td>${fmtN(x.facMW,2)}</td><td>${x.res}</td><td><b>${x.add}</b></td><td style="text-align:left"><span class="bar" style="width:${x.gpus/max*100}%"></span></td></tr>`).join('')}</tbody></table></div>`;
+    }else body=`<div class="note">The outlook is built on the past. <button class="link" data-jump="${SCREENS.findIndex(s=>s.id==='past')}">Add earlier months or a growth guess</button> to see it.</div>`;
+  }else if(tab==='brief'){
+    body=capacityBrief(r,gaps);
+  }else{
+    body=`<ol class="measure">${gaps.map(x=>`<li><b>${x.t}.</b> ${x.d} <button class="link" data-jump="${x.i}">Answer</button></li>`).join('')}
+      ${r.b.est?`<li><b>${S.gpu} speed is an estimate.</b> Scaled from beta figures at a different prompt length. No validated error range is available; benchmark before committing.</li>`:''}
+      <li><b>GPU speed for your workload.</b> The benchmark uses 20,000-token prompts and synthetic text. Benchmark real prompts on at least one full model copy (${r.b.tp} ${S.gpu} GPUs). Active hours also need matching model, GPU and token mix.</li>
+      <li><b>Cached work and request shape.</b> A 10% cache-work factor and linear token-equivalent conversion are assumptions, not measured GPU costs or a latency guarantee.</li>
+      <li><b>Training and power.</b> Training uses dedicated GPUs of the selected type. Validate model fit and topology. Rated system power excludes external networking.</li></ol>`;
+  }
+  const pastKpi=hist.length?(()=>{const o=hist[hist.length-1];const d=r.gpus-calc(o.total/curTotal()).gpus;return `<b>${d>=0?'+':''}${d}</b><span>GPUs vs ${monthLabel(o.back)}</span>`})():'<b>–</b><span>no history yet</span>';
+  return `<div class="card"><div class="rhead"><div><div class="eyebrow">GPUs to add for today's traffic (${monthLabel(1)})</div><div class="big">${r.add}</div><div class="sub">${S.gpu} running a ${MODELS[S.model].name.toLowerCase()} model, ${S.share}% of your traffic · about <b>${fmtN(r.addMW,2)} MW</b> at the facility</div></div>${btns}</div>
+   <div class="kpis"><div class="kpi"><b>${r.gpus}</b><span>GPUs needed in total</span></div><div class="kpi"><b>${r.copiesTotal}</b><span>inference cop${r.copiesTotal===1?'y':'ies'}${spare()==='yes'&&r.copies?', incl. 1 spare':''}</span></div><div class="kpi"><b>${fmtN(r.facMW,2)} MW</b><span>facility power for all ${r.gpus} GPUs (${fmtN(r.itMW,2)} MW IT)</span></div><div class="kpi">${pastKpi}</div></div>
+   <details class="help screen-only"><summary>Review your answers · ${SCREENS.length} screens</summary><div class="snap">${snap}</div></details>
+   <p class="gapline ${gaps.length?'':'zero'}">${gaps.length?`${gaps.length} answer gap${gaps.length>1?'s':''} to close`:'All questions answered. Benchmark assumptions still apply.'}</p>
+   <div class="tabs">${tabs.map(([k,t])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${t}</button>`).join('')}</div>${body}</div>`;
+}
+
+// ---------- engine ----------
+function render(keepScroll){
+  app.innerHTML=view==='landing'?landing():view==='q'?question():results();
+  wire();refresh();if(!keepScroll)window.scrollTo(0,0);
+}
+function refresh(){
+  if(view!=='q')return;
+  const vis=(id,on)=>{const e=document.getElementById(id);if(e)e.classList.toggle('hidden',!on)};
+  vis('f-cache',S.inV>0);vis('f-cachepct',S.cacheKnown==='yes');vis('f-peak',S.peakMode==='custom');
+  vis('f-tasks',S.inV>0);vis('f-hosted',S.mode==='mix');vis('f-hours',hostedShare()>0);
+  vis('f-hoursvalue',S.hoursKnown==='yes');vis('f-training',S.training==='yes');
+  vis('f-bill',S.pastMode==='bill');vis('f-guess',S.pastMode==='guess');vis('f-gpu',!!S.model);vis('f-res',S.hasReserved==='yes');vis('f-margin',S.marginSet==='custom');
+  const echo=(vk,uk)=>{const e=document.getElementById(vk+'-echo');if(e)e.textContent=S[vk]>0?'= '+fmtN(S[vk]*UNIT[S[uk]])+' tokens':''};
+  echo('inV','inU');echo('outV','outU');
+  const se=document.getElementById('shareEcho');if(se)se.textContent=curTotal()?`= ${fmtTok(curTotal()*S.share/100)} tokens a month`:'';
+  const pe=document.getElementById('pastEcho');if(pe)pe.textContent=S.p1>0&&curTotal()?`Last month was ${fmtTok(curTotal())}: ${fmtN(growth()*100,1)}% growth a month on average.`:'';
+  const te=document.getElementById('tasksEcho');if(te)te.textContent=S.tasksDay>0?`≈ ${fmtTok(curTotal()/(S.tasksDay*30))} tokens per task${S.outV>0?'':' (input only until output is added)'}, based on 30 days.`:'';
+  const setViz=(id,html)=>{const e=document.getElementById(id);if(e)e.innerHTML=html};
+  setViz('setupViz',S.mode?splitViz('Your starting point',[{t:'Own GPUs',v:hostedShare(),label:fmtN(hostedShare()*100)+'%'},{t:'Outside APIs',v:1-hostedShare(),label:fmtN((1-hostedShare())*100)+'%'}]):'');
+  setViz('cacheViz',S.inV>0?splitViz('Same input, less repeated work',[{t:'New input',v:1-cacheShare(),label:fmtN((1-cacheShare())*100)+'%'},{t:'Cached input',v:cacheShare(),label:fmtN(cacheShare()*100)+'%'}],S.cacheKnown==='yes'?'Reported cached share.':'Cached share is unknown: this visual uses the 50% assumption.'):'');
+  setViz('shareViz',splitViz('Your planned traffic split',[{t:'Own GPUs',v:S.share||0,label:(S.share||0)+'%'},{t:'Outside APIs',v:100-(S.share||0),label:(100-(S.share||0))+'%'}]));
+  setViz('trafficViz',barsViz('Why the busiest hour matters',[{t:'Average hour',v:1,label:'1×'},{t:'Busiest hour',v:peakF(),label:fmtN(peakF(),1)+'×'}],'A sizing assumption, not a measured daily traffic curve. Capacity follows the peak, not the monthly average.'));
+  setViz('trainingViz',S.training==='yes'&&trainingGPUs()?barsViz('Training capacity',[{t:'One run',v:S.trainGPUs,label:fmtN(S.trainGPUs)+' GPUs'},{t:'At once',v:trainingGPUs(),label:fmtN(trainingGPUs())+' GPUs'}],`${S.trainRuns} simultaneous runs; this block is added to inference.`):'<p class="echo">Enter whole positive numbers for GPUs per run and runs at once.</p>');
+  app.querySelectorAll('.opt').forEach(o=>o.classList.toggle('on',o.querySelector('input').checked));
+  app.querySelectorAll('.stepbar button').forEach(btn=>{const i=+btn.dataset.jump,ok=visited.has(i)&&SCREENS[i].status()==='ok';btn.classList.toggle('done',ok);btn.querySelector('.n').textContent=ok?'✓':i+1});
+}
+function go(i){if(view==='q')visited.add(cur);cur=i;view='q';visited.add(i);render()}
+function wire(){
+  const on=(id,f)=>{const e=document.getElementById(id);if(e)e.addEventListener('click',f)};
+  on('begin',()=>go(0));
+  on('back',()=>go(Math.max(0,cur-1)));
+  on('next',()=>{visited.add(cur);cur===SCREENS.length-1?(view='result',render()):go(cur+1)});
+  on('results',()=>{visited.add(cur);view='result';render()});
+  on('restart',()=>{if(confirm('Clear all answers and start over?'))location.reload()});
+  on('copy',copySummary);
+  on('printBrief',()=>window.print());
+  app.querySelectorAll('[data-jump]').forEach(el=>el.addEventListener('click',()=>go(+el.dataset.jump)));
+  app.querySelectorAll('[data-tab]').forEach(el=>el.addEventListener('click',()=>{tab=el.dataset.tab;render()}));
+  app.querySelectorAll('input[type=radio]').forEach(el=>el.addEventListener('change',()=>{const previous=S[el.name];S[el.name]=el.value;
+    if(['model','gpu'].includes(el.name)&&previous&&previous!==el.value&&S.hoursFit==='yes'){S.hoursFit=null;toast('Model or GPU changed. Reconfirm measured hours in Setup.');}
+    if(el.name==='model'&&S.gpu&&!BENCH[S.model][S.gpu])S.gpu=null;
+    if(el.name==='model'){render(true);return}
+    refresh()}));
+  app.querySelectorAll('input[type=number],input[type=range]').forEach(el=>el.oninput=()=>{
+    let v=parseFloat(el.value);
+    if(Number.isFinite(v)){if(el.min!=='')v=Math.max(Number(el.min),v);if(el.max!=='')v=Math.min(Number(el.max),v);if(el.step==='1')v=Math.round(v);if(v!==parseFloat(el.value))el.value=v;}
+    S[el.id]=Number.isFinite(v)?v:null;
+    const lab=document.getElementById(el.id+'Val');if(lab)lab.textContent=el.value+(el.dataset.suffix||'');refresh()});
+  app.querySelectorAll('select:not([disabled])').forEach(el=>el.onchange=()=>{S[el.id]=el.value;refresh()});
+}
+function copySummary(){
+  const lines=['Capacity Desk summary'];
+  SCREENS.forEach(s=>{const st=s.status();lines.push(`${s.tab}: ${st==='ok'?s.summary():st==='gap'?'default ('+s.def+')':'missing'}`)});
+  if(!firstMissing()){const r=calc();lines.push(`GPUs needed: ${r.gpus}; to add today: ${r.add}`);lines.push(`Power: ${fmtN(r.itMW,2)} MW IT, ${fmtN(r.facMW,2)} MW at the facility (PUE ${pue()})`)}
+  if(S.tasksDay>0)lines.push(`Tasks/day: ${fmtN(S.tasksDay)}; tokens/task: ${fmtTok(curTotal()/(S.tasksDay*30))} (30-day month)`);
+  if(S.hoursKnown==='yes'&&S.gpuHours>0)lines.push(`Reported active GPU-hours/month: ${fmtN(S.gpuHours)} (${usesHours()?'used for matching self-hosted traffic':'reference only'})`);
+  lines.push('Indicative throughput sizing, not a purchase recommendation. Cache work, request shape, hardware fit, latency, and rated power need validation.');
+  if(!navigator.clipboard){toast('Copy unavailable. Use the Capacity brief to print or save.');return}
+  navigator.clipboard.writeText(lines.join('\n')).then(()=>toast('Summary copied'),()=>toast('Copy failed'));
+}
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),1800)}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&view==='q'&&!['BUTTON','SUMMARY'].includes(e.target.tagName)){e.preventDefault();document.getElementById('next')?.click()}});
+render();
+</script>
+</body>
+</html>

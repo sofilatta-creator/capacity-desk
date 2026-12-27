@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capacity Desk · Preview</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1b1f24;--muted:#5d6672;--line:#dde1e6;--accent:#2457d6;--pos:#b3261e;--neg:#1d7a46;--warn:#8a5a00;--warnbg:#fff6e0}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:18px;margin:0}
+header .tag{font-size:12px;color:var(--muted)}
+nav{display:flex;gap:4px}
+nav button{border:1px solid var(--line);background:#fff;padding:8px 16px;border-radius:8px;font:inherit;cursor:pointer}
+nav button[aria-selected=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+main{max-width:1080px;margin:0 auto;padding:20px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}
+@media (max-width:820px){.grid{grid-template-columns:1fr}main{padding:12px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:18px}
+.card h2{font-size:16px;margin:0 0 4px}
+.card h3{font-size:14px;margin:16px 0 6px}
+.hint{color:var(--muted);font-size:13px;margin:0 0 10px}
+fieldset{border:0;padding:0;margin:0}
+.choice{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:6px 0;cursor:pointer}
+.choice:has(input:checked){border-color:var(--accent);background:#f2f6ff}
+.choice small{display:block;color:var(--muted)}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 14px;margin-top:10px}
+label.f{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:4px}
+label.f input,label.f select{font:inherit;color:var(--ink);padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;width:100%}
+.src{font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:1px 6px;border-radius:4px;margin-left:4px}
+.src.lookup{background:#e8f1ff;color:#1c4bb0}.src.measure{background:#e9f7ef;color:#1d6b3e}.src.scenario{background:var(--warnbg);color:var(--warn)}
+.big{font-size:40px;font-weight:700;line-height:1.1}
+.big.unknown{color:var(--warn)}
+.math{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;background:#f4f5f7;border-radius:8px;padding:10px 12px;white-space:pre-wrap;margin:10px 0}
+.note{background:var(--warnbg);border-left:3px solid #e0a400;padding:8px 12px;border-radius:6px;font-size:13px;margin:10px 0}
+.kv{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:6px 0;font-size:14px}
+.kv:last-child{border-bottom:0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+tbody tr{cursor:pointer}
+tbody tr.sel{background:#eef3ff;font-weight:600}
+.scroll{overflow-x:auto}
+.ask{width:100%;font-size:13px}
+.ask td{vertical-align:top;text-align:left}
+.wf .row{display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.wf .row:last-child{border-bottom:0}
+.wf .lbl small{display:block;color:var(--muted);font-size:12px}
+.wf .val{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.wf .val.up{color:var(--pos)}.wf .val.down{color:var(--neg)}
+.wf .row.total{font-size:16px}
+.hidden{display:none!important}
+.monthpick{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+.monthpick button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 9px;cursor:pointer}
+.monthpick button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 0 30px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Capacity Desk</h1><div class="tag">GPU sizing worksheet · local preview · fictional example data</div></div>
+  <nav role="tablist">
+    <button role="tab" id="tab-baseline" aria-selected="true" data-tab="baseline">Baseline</button>
+    <button role="tab" id="tab-forecast" aria-selected="false" data-tab="forecast">Forecast</button>
+  </nav>
+</header>
+<main>
+<div class="note" id="nojs">The calculator needs JavaScript. If the numbers below show "–", open this file directly in Chrome; some in-app previews do not run scripts.</div>
+<!-- BASELINE -->
+<section id="baseline">
+ <div class="grid">
+  <div>
+   <div class="card">
+    <h2>What runs today?</h2>
+    <p class="hint">Start from the work you already do, not from a GPU count.</p>
+    <fieldset id="mode">
+     <label class="choice"><input type="radio" name="mode" value="api"><span><b>Only outside model APIs</b><small>Every task calls a hosted provider. There are no GPUs to procure for inference.</small></span></label>
+     <label class="choice"><input type="radio" name="mode" value="measured" checked><span><b>We run models on our own GPUs, and we've measured them</b><small>Size from task volume and measured GPU time per task.</small></span></label>
+     <label class="choice"><input type="radio" name="mode" value="unmeasured"><span><b>We run models, but haven't measured GPU time</b><small>The answer is unknown, not zero. Engineering needs to measure it.</small></span></label>
+    </fieldset>
+    <div id="measuredFields" class="fields">
+     <label class="f">Tasks completed per day <span><span class="src lookup">Look up</span></span><input id="tasks" type="number" min="0" step="100" value="10000"></label>
+     <label class="f">Share run on your own GPUs (%) <span><span class="src lookup">Look up</span></span><input id="share" type="number" min="0" max="100" step="5" value="80"></label>
+     <label class="f">Active GPU-minutes per task <span><span class="src measure">Measure</span></span><input id="gpumin" type="number" min="0" step="0.5" value="6"></label>
+    </div>
+    <h3>Supply per GPU</h3>
+    <div class="fields">
+     <label class="f">Serving hours per GPU per day<input id="hours" type="number" min="0" max="24" step="1" value="16"></label>
+     <label class="f">Productive utilization (%)<input id="util" type="number" min="1" max="100" step="5" value="80"></label>
+    </div>
+    <h3>Already reserved</h3>
+    <div class="fields">
+     <label class="f">Compatible GPUs reserved <span><span class="src lookup">Look up</span></span><input id="reserved" type="number" min="0" step="1" value="40"></label>
+     <label class="f">Reservation runs through <span><span class="src lookup">Look up</span></span><select id="resEnd"><option value="1">Jan</option><option value="2">Feb</option><option value="3">Mar</option><option value="4">Apr</option><option value="5">May</option><option value="6" selected>Jun</option><option value="7">Jul</option><option value="8">Aug</option><option value="9">Sep</option><option value="10">Oct</option><option value="11">Nov</option><option value="12">Dec</option></select></label>
+    </div>
+   </div>
+   <div class="card">
+    <h2>Do you train models?</h2>
+    <fieldset id="trainMode">
+     <label class="choice"><input type="radio" name="train" value="no" checked><span><b>No</b><small>Inference only.</small></span></label>
+     <label class="choice"><input type="radio" name="train" value="sized"><span><b>Yes, and we know the run size</b></span></label>
+     <label class="choice"><input type="radio" name="train" value="unsized"><span><b>Yes, but we haven't sized runs</b><small>Shown as unknown. The inference estimate still stands.</small></span></label>
+    </fieldset>
+    <div id="trainFields" class="fields hidden">
+     <label class="f">GPUs per training run <span><span class="src measure">Measure</span></span><input id="runGpus" type="number" min="0" step="8" value="64"></label>
+     <label class="f">Runs that must happen at once <span><span class="src measure">Measure</span></span><input id="runs" type="number" min="0" step="1" value="1"></label>
+    </div>
+   </div>
+  </div>
+  <div>
+   <div class="card" id="baseResult">
+    <h2>January answer</h2>
+    <p class="hint" id="baseSub">Additional GPUs to procure</p>
+    <div class="big" id="baseBig">–</div>
+    <div class="math" id="baseMath"></div>
+    <div id="baseNotes"></div>
+   </div>
+   <div class="card">
+    <h2>What to ask</h2>
+    <table class="ask">
+     <tr><td><span class="src lookup">Look up</span><br>The buyer can usually answer</td><td>How many tasks do you complete on a typical day? Which run through outside model APIs, and which run on GPUs you operate? What compatible capacity have you already reserved, and until when?</td></tr>
+     <tr><td><span class="src measure">Measure</span><br>Engineering can measure</td><td>How many active GPU-hours does the self-hosted work use? If you train models, how many GPUs does one run use, and how many runs need to happen at once?</td></tr>
+     <tr><td><span class="src scenario">Scenario</span><br>Nobody knows yet</td><td>How quickly will task volume grow? When will a rollout add demand? Will a more efficient model deliver the same result with less GPU time? Set these on the Forecast tab.</td></tr>
+    </table>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- FORECAST -->
+<section id="forecast" class="hidden">
+ <div class="grid">
+  <div>
+   <div class="card">
+    <h2>Scenarios <span class="src scenario">Scenario</span></h2>
+    <p class="hint">These are editable guesses, not facts. Baseline inputs carry over from the first tab.</p>
+    <div class="fields">
+     <label class="f">Task growth per month (%)<input id="growth" type="number" step="1" value="5"></label>
+     <label class="f">Rollout month<select id="rollMonth"><option value="0">Never</option><option value="1">Jan</option><option value="2">Feb</option><option value="3">Mar</option><option value="4" selected>Apr</option><option value="5">May</option><option value="6">Jun</option><option value="7">Jul</option><option value="8">Aug</option><option value="9">Sep</option><option value="10">Oct</option><option value="11">Nov</option><option value="12">Dec</option></select></label>
+     <label class="f">Rollout adds tasks per day<input id="rollTasks" type="number" min="0" step="500" value="3000"></label>
+     <label class="f">Efficiency gain from month<select id="effMonth"><option value="0">Never</option><option value="1">Jan</option><option value="2">Feb</option><option value="3">Mar</option><option value="4">Apr</option><option value="5">May</option><option value="6">Jun</option><option value="7">Jul</option><option value="8">Aug</option><option value="9" selected>Sep</option><option value="10">Oct</option><option value="11">Nov</option><option value="12">Dec</option></select></label>
+     <label class="f">GPU time saved per task (%)<input id="effPct" type="number" min="0" max="95" step="5" value="25"></label>
+    </div>
+   </div>
+   <div class="card">
+    <h2>Month by month</h2>
+    <p class="hint">Select a row or a month to see the breakdown.</p>
+    <div class="scroll"><table id="ftable"><thead><tr><th>Month</th><th>Tasks/day</th><th>GPU-h/day</th><th>Needed</th><th>Reserved</th><th>Additional</th></tr></thead><tbody></tbody></table></div>
+   </div>
+  </div>
+  <div>
+   <div class="card">
+    <h2>Why this month's answer</h2>
+    <div class="monthpick" id="monthpick"></div>
+    <div id="wfWrap" class="wf"></div>
+    <div id="fNotes"></div>
+   </div>
+  </div>
+ </div>
+</section>
+<footer>Sizes daily throughput only. It does not guarantee that every request meets its latency target.</footer>
+</main>
+<script>
+const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const $=id=>document.getElementById(id);
+const num=(id,min=0,max=Infinity)=>{const v=parseFloat($(id).value);return isFinite(v)?Math.min(max,Math.max(min,v)):0};
+function fillMonths(sel,def,withNone){sel.innerHTML=(withNone?'<option value="0">Never</option>':'')+MONTHS.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('');sel.value=def}
+let selMonth=1;
+$('monthpick').innerHTML=MONTHS.map((m,i)=>`<button data-m="${i+1}">${m}</button>`).join('');
+$('monthpick').addEventListener('click',e=>{const m=e.target.dataset.m;if(m){selMonth=+m;render()}});
+
+const fmt=(n,d=1)=>Number.isInteger(n)?n.toLocaleString():n.toLocaleString(undefined,{maximumFractionDigits:d});
+const sgn=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
+function state(){
+  return{mode:document.querySelector('input[name=mode]:checked').value,
+   train:document.querySelector('input[name=train]:checked').value,
+   tasks:num('tasks'),share:num('share',0,100)/100,gpumin:num('gpumin'),
+   hours:num('hours',0,24),util:num('util',0,100)/100,
+   reserved:Math.floor(num('reserved')),resEnd:+$('resEnd').value,
+   runGpus:Math.floor(num('runGpus')),runs:Math.floor(num('runs')),
+   growth:num('growth',-100)/100,rollMonth:+$('rollMonth').value,rollTasks:num('rollTasks'),
+   effMonth:+$('effMonth').value,effPct:num('effPct',0,95)/100};
+}
+const perGpu=s=>s.hours*s.util;
+const gpus=(h,s)=>h<=0?0:(perGpu(s)>0?Math.ceil(h/perGpu(s)-1e-9):Infinity);
+// Each step layers one assumption on the previous so contributions sum to the total.
+function month(s,m){
+  const base=s.tasks;
+  const grown=s.tasks*Math.pow(1+s.growth,m-1);
+  const rolled=grown+(s.rollMonth&&m>=s.rollMonth?s.rollTasks:0);
+  const minPerTask=s.gpumin*(s.effMonth&&m>=s.effMonth?1-s.effPct:1);
+  const hrs=(t,mpt)=>t*s.share*mpt/60;
+  const h0=hrs(base,s.gpumin),h1=hrs(grown,s.gpumin),h2=hrs(rolled,s.gpumin),h3=hrs(rolled,minPerTask);
+  const inf=s.mode==='api'?{known:true,g0:0,g1:0,g2:0,g3:0}:s.mode==='unmeasured'?{known:false}:{known:true,g0:gpus(h0,s),g1:gpus(h1,s),g2:gpus(h2,s),g3:gpus(h3,s)};
+  const train=s.train==='sized'?{known:true,g:s.runGpus*s.runs}:s.train==='unsized'?{known:false,g:0}:{known:true,g:0};
+  const reserved=m<=s.resEnd?s.reserved:0;
+  const needed=inf.known?inf.g3+train.g:null;
+  return{m,tasks:rolled,hours:s.mode==='measured'?h3:s.mode==='api'?0:null,inf,train,reserved,needed,
+    additional:needed===null?null:Math.max(0,needed-reserved),surplus:needed===null?0:Math.max(0,reserved-needed)};
+}
+function notesFor(s,r){
+  const n=[];
+  if(s.mode==='api')n.push('Outside APIs only: zero GPUs to procure for inference. Your API provider carries that capacity.');
+  if(s.mode==='unmeasured')n.push('Inference is <b>unknown, not zero</b>. Ask engineering to measure active GPU-minutes per task.');
+  if(s.train==='unsized')n.push('Training is planned but unsized, so it is not included. Ask for GPUs per run and how many runs happen at once. The inference estimate above still stands.');
+  if(r.surplus>0)n.push(`Reserved capacity exceeds need by ${r.surplus} GPUs this month.`);
+  if(perGpu(s)<=0)n.push('Serving hours and utilization must be above zero.');
+  return n.map(t=>`<div class="note">${t}</div>`).join('');
+}
+function renderBaseline(s){
+  $('measuredFields').classList.toggle('hidden',s.mode!=='measured');
+  $('trainFields').classList.toggle('hidden',s.train!=='sized');
+  const r=month({...s,growth:0,rollMonth:0,effMonth:0},1);
+  const big=$('baseBig');
+  if(r.additional===null){big.textContent='Unknown';big.classList.add('unknown');$('baseSub').textContent='Additional GPUs to procure (inference not measured)';}
+  else{big.textContent=fmt(r.additional);big.classList.remove('unknown');$('baseSub').textContent='Additional GPUs to procure';}
+  const L=[];
+  if(s.mode==='measured'){
+    L.push(`${fmt(s.tasks)} tasks/day × ${fmt(s.share*100)}% on own GPUs × ${fmt(s.gpumin)} GPU-min ÷ 60`);
+    L.push(`  = ${fmt(r.hours)} GPU-hours/day`);
+    L.push(`Each GPU: ${fmt(s.hours)} h × ${fmt(s.util*100)}% = ${fmt(perGpu(s),2)} productive h/day`);
+    L.push(`${fmt(r.hours)} ÷ ${fmt(perGpu(s),2)} = ${fmt(perGpu(s)?r.hours/perGpu(s):0,2)} → round up: ${r.inf.g3} GPUs for inference`);
+  }else if(s.mode==='api')L.push('Inference: 0 GPUs (outside APIs only)');
+  else L.push('Inference: unknown (not measured)');
+  if(s.train==='sized')L.push(`Training: ${s.runGpus} GPUs × ${s.runs} concurrent run${s.runs===1?'':'s'} = ${r.train.g} GPUs`);
+  if(s.train==='unsized')L.push('Training: unknown (not included)');
+  if(r.needed!==null){L.push(`Needed ${r.needed} − reserved ${r.reserved} = ${r.additional} additional`);}
+  $('baseMath').textContent=L.join('\n');
+  $('baseNotes').innerHTML=notesFor(s,r);
+}
+function renderForecast(s){
+  const rows=MONTHS.map((_,i)=>month(s,i+1));
+  $('ftable').querySelector('tbody').innerHTML=rows.map(r=>`<tr data-m="${r.m}" class="${r.m===selMonth?'sel':''}"><td>${MONTHS[r.m-1]}</td><td>${fmt(Math.round(r.tasks))}</td><td>${r.hours===null?'?':fmt(r.hours)}</td><td>${r.needed===null?'?':r.needed}</td><td>${r.reserved}</td><td>${r.additional===null?'?':r.additional}</td></tr>`).join('');
+  document.querySelectorAll('#monthpick button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.m===selMonth));
+  const r=rows[selMonth-1],mn=MONTHS[selMonth-1];
+  const row=(lbl,sub,val,cls='')=>`<div class="row ${cls}"><div class="lbl">${lbl}${sub?`<small>${sub}</small>`:''}</div><div class="val ${typeof val==='number'?(cls.includes('total')||cls.includes('base')?'':val>0?'up':val<0?'down':''):''}">${typeof val==='number'&&!cls.includes('total')&&!cls.includes('base')?sgn(val):val}</div></div>`;
+  let h='';
+  if(!r.inf.known){h+=row('Inference','Not measured, so the forecast cannot size it.','?','base');}
+  else if(s.mode==='api'){h+=row('Inference','Outside APIs only.',0,'base');}
+  else{
+    h+=row('January baseline',`${fmt(s.tasks)} tasks/day at ${fmt(s.gpumin)} GPU-min each.`,r.inf.g0,'base');
+    h+=row('Task growth',`${fmt(s.growth*100)}%/month for ${selMonth-1} month${selMonth===2?'':'s'}.`,r.inf.g1-r.inf.g0);
+    h+=row('Rollout',s.rollMonth?(selMonth>=s.rollMonth?`+${fmt(s.rollTasks)} tasks/day from ${MONTHS[s.rollMonth-1]}.`:`Starts in ${MONTHS[s.rollMonth-1]}, not yet live.`):'No rollout planned.',r.inf.g2-r.inf.g1);
+    h+=row('Efficiency',s.effMonth?(selMonth>=s.effMonth?`${fmt(s.effPct*100)}% less GPU time per task from ${MONTHS[s.effMonth-1]}.`:`Starts in ${MONTHS[s.effMonth-1]}, not yet live.`):'No efficiency change planned.',r.inf.g3-r.inf.g2);
+  }
+  h+=row('Training',s.train==='sized'?`${s.runGpus} GPUs × ${s.runs} run${s.runs===1?'':'s'}.`:s.train==='unsized'?'Planned but unsized, not included.':'None.',s.train==='unsized'?'?':r.train.g);
+  h+=row(`GPUs needed in ${mn}`,'',r.needed===null?'?':r.needed,'total');
+  h+=row('Reserved capacity',r.reserved?`Runs through ${MONTHS[s.resEnd-1]}.`:`Expired after ${MONTHS[s.resEnd-1]}.`,-r.reserved);
+  h+=row(`Additional to procure in ${mn}`,'',r.additional===null?'?':r.additional,'total');
+  $('wfWrap').innerHTML=h;
+  $('fNotes').innerHTML=notesFor(s,r);
+}
+document.getElementById('nojs').remove();
+function render(){const s=state();renderBaseline(s);renderForecast(s)}
+document.addEventListener('input',render);document.addEventListener('change',render);
+$('ftable').addEventListener('click',e=>{const tr=e.target.closest('tr[data-m]');if(tr){selMonth=+tr.dataset.m;render()}});
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  $('baseline').classList.toggle('hidden',b.dataset.tab!=='baseline');$('forecast').classList.toggle('hidden',b.dataset.tab!=='forecast');}));
+render();
+</script>
+</body>
+</html>
