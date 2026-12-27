@@ -12,6 +12,24 @@ header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 2
 header h1{font-size:17px;margin:0}
 header span{font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
 main{max-width:760px;margin:0 auto;padding:20px 16px 40px}
+main.wide{max-width:1280px}
+.qlayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:20px;align-items:start}
+.chartpanel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;position:sticky;top:16px}
+.chartpanel.inline{position:static;margin:16px 0}
+.ch-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.ch-head h3{margin:0;font-size:15px}
+.stages{display:flex;gap:4px;background:#eef1f6;padding:3px;border-radius:9px}
+.stages button{font-size:12px;padding:5px 10px;border:0;border-radius:7px;background:none;color:var(--muted)}
+.stages button.on{background:#fff;color:var(--accent);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.stages button:disabled{opacity:.45}
+.ch-big{font-size:26px;font-weight:800;margin:10px 0 0}
+.ch-sub{font-size:13px;color:var(--muted);margin:2px 0 6px}
+.ch-svg{width:100%;height:auto;display:block}
+.ch-foot{font-size:12px;color:var(--muted);margin-top:6px}
+.ch-foot b{color:var(--ink)}
+.ch-empty{border:1px dashed var(--line);border-radius:10px;padding:28px 18px;text-align:center;color:var(--muted);font-size:14px;margin-top:12px}
+.ch-empty ol{text-align:left;display:inline-block;margin:10px 0 0;padding-left:18px}
+@media(max-width:1000px){.qlayout{grid-template-columns:1fr}.chartpanel{position:static}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px}
 /* landing */
 .landing{text-align:center;padding:40px 24px}
@@ -366,11 +384,12 @@ function landing(){
 }
 function question(){
   const s=SCREENS[cur];
-  return `${stepbar()}<div class="card">
+  return `${stepbar()}<div class="qlayout"><div class="card">
    <div class="qhead"><span class="echo">${GROUPS.find(g=>g.id===s.grp).t} · question ${cur+1} of ${SCREENS.length}</span>${s.must?'<span class="badge b-must">Must-have</span>':'<span class="badge b-opt">Optional</span>'}</div>
    ${s.render()}
    <div class="nav"><button id="back" ${cur===0?'disabled':''}>Back</button><button class="primary" id="next">${cur===SCREENS.length-1?'See results':'Next'}</button></div>
-   <div class="nav2"><button id="restart">Restart</button><button class="secondary" id="results">See results</button></div></div>`;
+   <div class="nav2"><button id="restart">Restart</button><button class="secondary" id="results">See results</button></div></div>
+   <aside class="chartpanel" id="demandChart" aria-live="polite"></aside></div>`;
 }
 function results(){
   const miss=SCREENS.filter(s=>s.status()==='miss');
@@ -381,6 +400,7 @@ function results(){
   if(miss.length){
     return `<div class="card"><div class="rhead"><div><div class="eyebrow">Your answer</div><h2>${miss.length} must-have answer${miss.length>1?'s':''} missing</h2></div>${btns}</div>
      <div class="missing">A GPU number needs ${miss.map(s=>`<button class="link" data-jump="${SCREENS.indexOf(s)}">${s.tab}</button>`).join(', ')}.</div>
+     <div class="chartpanel inline" id="demandChart"></div>
      <h3>Snapshot</h3><div class="snap">${snap}</div></div>`;
   }
   const r=calc(),b=r.b,g=growth(),hist=history();
@@ -435,6 +455,7 @@ function results(){
   const pastKpi=hist.length?(()=>{const o=hist[hist.length-1];const d=r.gpus-calc(o.total/curTotal()).gpus;return `<b>${d>=0?'+':''}${d}</b><span>GPUs vs ${monthLabel(o.back)}</span>`})():'<b>–</b><span>no history yet</span>';
   return `<div class="card"><div class="rhead"><div><div class="eyebrow">GPUs to add for today's traffic (${monthLabel(1)})</div><div class="big">${r.add}</div><div class="sub">${S.gpu} running a ${MODELS[S.model].name.toLowerCase()} model, ${S.share}% of your traffic · about <b>${fmtN(r.addMW,2)} MW</b> at the facility</div></div>${btns}</div>
    <div class="kpis"><div class="kpi"><b>${r.gpus}</b><span>GPUs needed in total</span></div><div class="kpi"><b>${r.copiesTotal}</b><span>inference cop${r.copiesTotal===1?'y':'ies'}${spare()==='yes'&&r.copies?', incl. 1 spare':''}</span></div><div class="kpi"><b>${fmtN(r.facMW,2)} MW</b><span>facility power for all ${r.gpus} GPUs (${fmtN(r.itMW,2)} MW IT)</span></div><div class="kpi">${pastKpi}</div></div>
+   <div class="chartpanel inline screen-only" id="demandChart"></div>
    <details class="help screen-only"><summary>Review your answers · ${SCREENS.length} screens</summary><div class="snap">${snap}</div></details>
    <p class="gapline ${gaps.length?'':'zero'}">${gaps.length?`${gaps.length} answer gap${gaps.length>1?'s':''} to close`:'All questions answered. Benchmark assumptions still apply.'}</p>
    <div class="tabs">${tabs.map(([k,t])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${t}</button>`).join('')}</div>${body}</div>`;
@@ -442,10 +463,12 @@ function results(){
 
 // ---------- engine ----------
 function render(keepScroll){
+  document.querySelector('main').classList.toggle('wide',view==='q');
   app.innerHTML=view==='landing'?landing():view==='q'?question():results();
   wire();refresh();if(!keepScroll)window.scrollTo(0,0);
 }
 function refresh(){
+  updateChart();
   if(view!=='q')return;
   const vis=(id,on)=>{const e=document.getElementById(id);if(e)e.classList.toggle('hidden',!on)};
   vis('f-cache',S.inV>0);vis('f-cachepct',S.cacheKnown==='yes');vis('f-peak',S.peakMode==='custom');
@@ -502,6 +525,74 @@ function copySummary(){
 }
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),1800)}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&view==='q'&&!['BUTTON','SUMMARY'].includes(e.target.tagName)){e.preventDefault();document.getElementById('next')?.click()}});
+
+// ---------- demand chart: token demand → GPU demand with base → forecast ----------
+const STAGES=[{id:'tokens',t:'1 · Tokens'},{id:'gpus',t:'2 · GPUs'},{id:'forecast',t:'3 · Forecast'}];
+let chartStage=null,chartSeen=0;
+const growthKnown=()=>S.pastMode==='bill'&&history().length>0||S.pastMode==='guess';
+function stagesAvail(){const a=[];if(curTotal()>0){a.push('tokens');if(!firstMissing()){a.push('gpus');if(growthKnown())a.push('forecast')}}return a}
+const shortMonth=back=>{const n=new Date(),d=new Date(n.getFullYear(),n.getMonth()-back,1);return d.toLocaleString(undefined,{month:'short'})+' ’'+String(d.getFullYear()).slice(2)};
+function niceMax(m){if(!(m>0))return 1;const p=Math.pow(10,Math.floor(Math.log10(m)));for(const k of [1,1.2,1.5,2,2.5,3,4,5,6,8,10])if(k*p>=m)return k*p;return 10*p}
+function demandSvg({bars,proj=[],colors,base=null,fmt,ints=false}){
+  const W=560,H=290,L=56,R=12,T=16,B=34,n=bars.length+proj.length;
+  const m=Math.max(...bars.map(b=>b.segs.reduce((a,v)=>a+v,0)),...proj.map(p=>p.v),base||0)*1.08;
+  const top=ints?4*Math.max(1,Math.ceil(niceMax(m/4))):niceMax(m);
+  const slot=(W-L-R)/n,bw=Math.min(40,slot*.62),cx=i=>L+slot*(i+.5),y=v=>T+(H-T-B)*(1-v/top);
+  let s=`<svg class="ch-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Demand chart">`;
+  for(let k=0;k<=4;k++){const v=top*k/4;s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${k?'#eceff4':'#c5cfdf'}"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#5f6873">${fmt(v)}</text>`}
+  if(proj.length){const x0=L+slot*bars.length;s+=`<rect x="${x0}" y="${T}" width="${W-R-x0}" height="${H-T-B}" fill="#f6f8fc"/><text x="${x0+6}" y="${T+12}" font-size="10" fill="#5f6873" letter-spacing=".06em">FORECAST</text>`}
+  bars.forEach((b,i)=>{let acc=0;b.segs.forEach((v,j)=>{if(v<=0)return;s+=`<rect x="${cx(i)-bw/2}" y="${y(acc+v)}" width="${bw}" height="${y(acc)-y(acc+v)}" fill="${colors[b.now?j:(b.past??j)]}" rx="2"><title>${b.label}: ${fmt(v)}</title></rect>`;acc+=v});
+    s+=`<text x="${cx(i)}" y="${y(acc)-6}" text-anchor="middle" font-size="11" font-weight="${b.now?700:400}" fill="#1a1e23">${fmt(acc)}</text>`});
+  if(proj.length){const last=bars[bars.length-1],lv=last.segs.reduce((a,v)=>a+v,0);
+    const pts=[[cx(bars.length-1),y(lv)],...proj.map((p,i)=>[cx(bars.length+i),y(p.v)])];
+    if(base!==null)s+=`<polygon points="${pts.map(p=>p.join(',')).join(' ')} ${pts[pts.length-1][0]},${y(base)} ${pts[0][0]},${y(base)}" fill="#2457d6" opacity=".10"/>`;
+    s+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#2457d6" stroke-width="2.5" stroke-dasharray="6 4"/>`;
+    proj.forEach((p,i)=>{s+=`<circle cx="${cx(bars.length+i)}" cy="${y(p.v)}" r="3" fill="#2457d6"><title>${p.label}: ${fmt(p.v)}</title></circle>`});
+    const e=proj[proj.length-1];s+=`<text x="${cx(n-1)}" y="${y(e.v)-8}" text-anchor="end" font-size="11" font-weight="700" fill="#2457d6">${fmt(e.v)}</text>`}
+  if(base!==null)s+=`<line x1="${L}" x2="${W-R}" y1="${y(base)}" y2="${y(base)}" stroke="#1d7a46" stroke-width="2" stroke-dasharray="2 3"/><text x="${W-R-4}" y="${proj.length?y(base)+15:y(base)-6}" text-anchor="end" font-size="11" font-weight="700" fill="#1d7a46">Base · ${fmt(base)}</text>`;
+  const all=[...bars.map(b=>b.label),...proj.map(p=>p.label)],every=Math.ceil(all.length/8);
+  all.forEach((l,i)=>{if(i%every===0||i===all.length-1)s+=`<text x="${cx(i)}" y="${H-12}" text-anchor="middle" font-size="10" fill="#5f6873">${l}</text>`});
+  return s+'</svg>';
+}
+function chartHTML(){
+  const avail=stagesAvail();
+  const miss=SCREENS.filter(s=>s.status()==='miss').map(s=>s.tab);
+  const hint={tokens:'Answer Input and Output',gpus:'Needs '+miss.join(', '),forecast:'Needs History: bills or a growth guess'};
+  const head=`<div class="ch-head"><h3>Your demand</h3><div class="stages">${STAGES.map(st=>`<button data-stage="${st.id}" class="${chartStage===st.id?'on':''}" ${avail.includes(st.id)?'':'disabled'} title="${avail.includes(st.id)?'':hint[st.id]}">${st.t}</button>`).join('')}</div></div>`;
+  if(!chartStage)return head+`<div class="ch-empty"><b>Your chart builds as you answer.</b><ol><li>Token demand: what you used last month, and before</li><li>GPU demand: what that traffic needs, and your base</li><li>Forecast: where demand goes from here</li></ol></div>`;
+  const hist=history().slice().reverse();
+  const defaults=SCREENS.filter(s=>s.status()==='gap').map(s=>s.tab);
+  const defNote=defaults.length?`<div class="ch-foot">Uses defaults for: ${defaults.join(', ')}.</div>`:'';
+  if(chartStage==='tokens'){
+    const inT=(S.inV||0)*UNIT[S.inU],outT=(S.outV||0)*UNIT[S.outU],c=cacheShare();
+    const bars=hist.map(h=>({label:shortMonth(h.back),segs:[h.total],past:3})).concat([{label:shortMonth(1),segs:[inT*(1-c),inT*c,outT],now:true}]);
+    const g=S.pastMode==='bill'&&hist.length?` · ${fmtN(growth()*100,1)}% a month on average`:'';
+    return head+`<div class="ch-big">${fmtTok(curTotal())} tokens</div><div class="ch-sub">Last month (${monthLabel(1)})${g}</div>
+     ${demandSvg({bars,colors:['#2457d6','#84a8fa','#5c3eab','#b9c6e0'],fmt:fmtTok})}
+     <div class="legend">${hist.length?'<span><i style="background:#b9c6e0"></i>Earlier months (total)</span>':''}<span><i style="background:#2457d6"></i>New input</span><span><i style="background:#84a8fa"></i>Cached input${S.cacheKnown==='yes'?'':' (50% assumed)'}</span><span><i style="background:#5c3eab"></i>Output</span></div>${defNote}`;
+  }
+  const r=calc();
+  const bars=hist.map(h=>{const x=calc(h.total/curTotal());return{label:shortMonth(h.back),segs:[x.inferenceGPUs,x.train]}}).concat([{label:shortMonth(1),segs:[r.inferenceGPUs,r.train],now:true}]);
+  const legend=`<div class="legend"><span><i style="background:#2457d6"></i>Inference GPUs</span>${r.train?'<span><i style="background:#8e6fd8"></i>Training GPUs</span>':''}<span><i style="background:#1d7a46"></i>Base: GPUs for today's traffic</span>${chartStage==='forecast'?'<span><i style="background:#2457d6;opacity:.35"></i>Growth above base</span>':''}</div>`;
+  const cols=['#2457d6','#8e6fd8'];
+  if(chartStage==='gpus'){
+    return head+`<div class="ch-big">${fmtN(r.gpus)} ${S.gpu} GPUs</div><div class="ch-sub">Needed for last month's traffic. This is your base.</div>
+     ${demandSvg({bars,colors:cols,base:r.gpus,fmt:v=>fmtN(v),ints:true})}${legend}
+     <div class="ch-foot">${S.share}% of traffic on a ${MODELS[S.model].name.toLowerCase()} model${r.train?` + ${r.train} training GPUs`:''}${hist.length?'. Earlier months use the same plan.':'.'} Power: <b>≈ ${fmtN(r.facMW,2)} MW</b> at the facility.</div>${defNote}`;
+  }
+  const rows=outlookRows(),end=rows[rows.length-1];
+  return head+`<div class="ch-big">${fmtN(r.gpus)} → ${fmtN(end.gpus)} GPUs</div><div class="ch-sub">Base today, expected by ${end.label}: <b>${end.gpus>=r.gpus?'+':''}${fmtN(end.gpus-r.gpus)} vs base</b></div>
+   ${demandSvg({bars,proj:rows.map((x,i)=>({label:shortMonth(-i),v:x.gpus})),colors:cols,base:r.gpus,fmt:v=>fmtN(v),ints:true})}${legend}
+   <div class="ch-foot">Simple trend: ${fmtN(growth()*100,1)}% a month ${S.pastMode==='guess'?'(your guess)':'(from your bills)'}, applied to inference; training held flat. Power: <b>≈ ${fmtN(r.facMW,2)} → ${fmtN(end.facMW,2)} MW</b> at the facility. Low and high paths and know-by dates come next.</div>${defNote}`;
+}
+function updateChart(){
+  const el=document.getElementById('demandChart');if(!el)return;
+  const avail=stagesAvail();
+  if(avail.length>chartSeen||!avail.includes(chartStage))chartStage=avail[avail.length-1]||null;
+  chartSeen=avail.length;
+  el.innerHTML=chartHTML();
+}
+app.addEventListener('click',e=>{const b=e.target.closest('[data-stage]');if(b&&!b.disabled){chartStage=b.dataset.stage;updateChart()}});
 render();
 </script>
 </body>
